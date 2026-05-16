@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radio Station</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <main>
+
+    <!-- ── Player ──────────────────────────────── -->
+    <div class="player-card">
+
+      <header class="player-header">
+        <h1 class="station-name">Radio Station</h1>
+        <span class="live-badge" id="live-badge">LIVE</span>
+      </header>
+
+      <div class="visualizer" id="visualizer">
+        <span class="bar"></span><span class="bar"></span>
+        <span class="bar"></span><span class="bar"></span>
+        <span class="bar"></span><span class="bar"></span>
+        <span class="bar"></span><span class="bar"></span>
+        <span class="bar"></span><span class="bar"></span>
+        <span class="bar"></span><span class="bar"></span>
+      </div>
+
+      <button class="play-btn" id="play-btn" aria-label="Play / Pause">
+        <svg class="icon icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <svg class="icon icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+        </svg>
+      </button>
+
+      <div class="volume-row">
+        <svg class="vol-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/>
+        </svg>
+        <input type="range" id="volume" class="vol-slider"
+               min="0" max="100" value="80" aria-label="Volume"
+               style="--fill: 80%" />
+        <svg class="vol-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+        </svg>
+      </div>
+
+      <div class="status-row">
+        <span class="status-dot" id="status-dot" data-status="idle"></span>
+        <span class="status-text" id="status-text">Ready to play</span>
+      </div>
+
+    </div>
+
+    <!-- ── Now Playing ──────────────────────────── -->
+    <section class="info-card" id="np-card" aria-label="Now playing">
+      <h2 class="card-label">Now Playing</h2>
+      <div class="np-body">
+        <div class="np-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26">
+            <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>
+          </svg>
+        </div>
+        <div class="np-text">
+          <p class="np-title"  id="np-title">—</p>
+          <p class="np-artist" id="np-artist">Start playing to see track info</p>
+        </div>
+      </div>
+
+      <div class="rating-row" id="rating-row" hidden>
+        <button class="rating-btn" id="btn-up" aria-label="Thumbs up">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="17" height="17" aria-hidden="true">
+            <path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/>
+          </svg>
+          <span id="count-up">0</span>
+        </button>
+        <div class="rating-divider" aria-hidden="true"></div>
+        <button class="rating-btn" id="btn-down" aria-label="Thumbs down">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="17" height="17" aria-hidden="true">
+            <path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L10.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/>
+          </svg>
+          <span id="count-down">0</span>
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ── Recently Played ──────────────────────── -->
+    <section class="info-card" aria-label="Recently played">
+      <h2 class="card-label">Recently Played</h2>
+      <ol class="recent-list" id="recent-list">
+        <li class="recent-empty">No tracks played yet</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <audio id="audio" preload="none"></audio>
+  <script src="/js/player.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "project",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/server.js",
+  "scripts": {
+    "build:client": "esbuild src/client/player.ts --bundle --outfile=public/js/player.js --platform=browser --minify",
+    "watch:client": "esbuild src/client/player.ts --bundle --outfile=public/js/player.js --platform=browser --watch",
+    "watch:server": "node --watch src/server.js",
+    "dev": "npm run build:client && concurrently \"npm run watch:client\" \"npm run watch:server\"",
+    "start": "npm run build:client && node src/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^12.10.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.2.1",
+    "hls.js": "^1.6.16"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "esbuild": "^0.28.0",
+    "typescript": "^6.0.3"
+  }
+}
