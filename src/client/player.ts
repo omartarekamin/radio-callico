@@ -169,6 +169,8 @@ class RadioPlayer {
   private async submitRating(vote: 1 | -1): Promise<void> {
     if (!this.currentTrack || this.submitting) return;
     this.submitting = true;
+    this.btnUp.disabled   = true;
+    this.btnDown.disabled = true;
 
     try {
       const res = await fetch(RATINGS_URL, {
@@ -181,6 +183,8 @@ class RadioPlayer {
       this.applyRatingUI(data);
     } catch { /* ignore */ } finally {
       this.submitting = false;
+      this.btnUp.disabled   = false;
+      this.btnDown.disabled = false;
     }
   }
 
@@ -189,9 +193,6 @@ class RadioPlayer {
     this.countDown.textContent = String(down);
     this.btnUp.classList.toggle('voted-up',    userVote === 1);
     this.btnDown.classList.toggle('voted-down', userVote === -1);
-    // Disable buttons while submitting to prevent double-clicks
-    this.btnUp.disabled   = this.submitting;
-    this.btnDown.disabled = this.submitting;
   }
 }
 
