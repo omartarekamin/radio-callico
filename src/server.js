@@ -2,7 +2,7 @@ const express      = require('express');
 const path         = require('path');
 const crypto       = require('crypto');
 const cookieParser = require('cookie-parser');
-const db           = require('./db');
+const { pool, initDb } = require('./db');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -23,7 +23,14 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok', db: db.name }));
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok' });
+  } catch (err) {
+    res.status(503).json({ status: 'error', detail: err.message });
+  }
+});
 
 const { router: metadataRouter, startPolling } = require('./routes/metadata');
 const { router: ratingsRouter }                = require('./routes/ratings');
@@ -31,6 +38,12 @@ const { router: ratingsRouter }                = require('./routes/ratings');
 app.use('/api/metadata', metadataRouter);
 app.use('/api/ratings',  ratingsRouter);
 
-startPolling();
-
-app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
+initDb()
+  .then(() => {
+    startPolling();
+    app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
+  })
+  .catch(err => {
+    console.error('Database initialization failed:', err);
+    process.exit(1);
+  });

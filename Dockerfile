@@ -1,17 +1,17 @@
 # syntax=docker/dockerfile:1
 
-# ── base: Alpine + native build tools (needed by better-sqlite3) ──────────────
+# ── base: plain Alpine Node ───────────────────────────────────────────────────
 FROM node:22-alpine AS base
-RUN apk add --no-cache python3 make g++
 WORKDIR /app
 
-# ── deps-prod: production dependencies only ───────────────────────────────────
+# ── deps-prod: production dependencies only (pg — no native modules) ──────────
 FROM base AS deps-prod
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-# ── deps-all: all dependencies (prod + dev) ───────────────────────────────────
+# ── deps-all: all deps including devDependencies (better-sqlite3 needs tools) ─
 FROM base AS deps-all
+RUN apk add --no-cache python3 make g++
 COPY package*.json ./
 RUN npm ci
 
@@ -28,23 +28,21 @@ ENV PORT=3000
 EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
-# ── prod: minimal runtime image ───────────────────────────────────────────────
+# ── prod: API-only runtime image (nginx serves static files) ──────────────────
 FROM node:22-alpine AS prod
 WORKDIR /app
-
-# Copy pre-compiled prod node_modules (includes native better_sqlite3.node)
 COPY --from=deps-prod /app/node_modules ./node_modules
-# Copy pre-built browser bundle
-COPY --from=builder  /app/public        ./public
-# Copy server source (no build step needed at runtime)
 COPY src ./src
 COPY package*.json ./
-
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
-
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD wget -qO- http://localhost:3000/api/health || exit 1
-
 CMD ["node", "src/server.js"]
+
+# ── nginx-prod: serve static files + proxy /api/* to the app ─────────────────
+FROM nginx:1.27-alpine AS nginx-prod
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
+COPY --from=builder /app/public /usr/share/nginx/html
+EXPOSE 80

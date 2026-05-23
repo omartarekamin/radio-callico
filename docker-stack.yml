@@ -3,44 +3,46 @@
 # Prerequisites — run once on the swarm manager:
 #   docker swarm init
 #
-# Build and tag the production image, then deploy:
-#   docker build --target prod -t radio-station:latest .
+# Set the database password before deploying:
+#   export POSTGRES_PASSWORD=<strong-password>
+#
+# Build and tag both production images, then deploy:
+#   docker build --target prod       -t radio-station-app:latest   .
+#   docker build --target nginx-prod -t radio-station-nginx:latest .
 #   docker stack deploy -c docker-stack.yml radio-station
 #
 # To ship to a registry (optional):
 #   export REGISTRY=registry.example.com/
 #   export TAG=1.2.3
-#   docker build --target prod -t ${REGISTRY}radio-station:${TAG} .
-#   docker push ${REGISTRY}radio-station:${TAG}
+#   docker build --target prod       -t ${REGISTRY}radio-station-app:${TAG}   .
+#   docker build --target nginx-prod -t ${REGISTRY}radio-station-nginx:${TAG} .
+#   docker push ${REGISTRY}radio-station-app:${TAG}
+#   docker push ${REGISTRY}radio-station-nginx:${TAG}
 #   docker stack deploy -c docker-stack.yml radio-station
 #
 # Useful commands:
-#   docker stack ps   radio-station        # task state
-#   docker stack rm   radio-station        # tear down (data volume is preserved)
-#   docker service logs radio-station_app  # live logs
+#   docker stack ps    radio-station          # task state
+#   docker stack rm    radio-station          # tear down (data volume preserved)
+#   docker service logs radio-station_app     # live app logs
+#   docker service logs radio-station_nginx   # live nginx logs
 
 services:
   app:
-    image: ${REGISTRY:-}radio-station:${TAG:-latest}
-    ports:
-      - target: 3000
-        published: 3000
-        protocol: tcp
-        mode: host          # bypass routing mesh; bind directly to the host port
-    volumes:
-      - data:/app/data
+    image: ${REGISTRY:-}radio-station-app:${TAG:-latest}
     environment:
       NODE_ENV: production
       PORT: "3000"
+      DATABASE_URL: postgresql://radio:${POSTGRES_PASSWORD:-changeme}@db:5432/radio
     deploy:
-      replicas: 1           # SQLite does not support concurrent writers
+      replicas: 2           # PostgreSQL supports concurrent connections; scale freely
       restart_policy:
         condition: on-failure
         delay: 5s
         max_attempts: 3
         window: 120s
       update_config:
-        order: stop-first   # stop old task before starting new one (SQLite lock)
+        order: rolling-update   # zero-downtime deploys (stop-first no longer needed)
+        parallelism: 1
         failure_action: rollback
         delay: 5s
       rollback_config:
@@ -52,6 +54,46 @@ services:
         reservations:
           memory: 64M
 
+  nginx:
+    image: ${REGISTRY:-}radio-station-nginx:${TAG:-latest}
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          memory: 64M
+        reservations:
+          memory: 16M
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: radio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: radio
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager   # keep postgres on the manager node that owns the volume
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
+
 volumes:
-  data:
+  pgdata:
     driver: local

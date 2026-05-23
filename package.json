@@ -19,12 +19,13 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "better-sqlite3": "^12.10.0",
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1",
-    "hls.js": "^1.6.16"
+    "hls.js": "^1.6.16",
+    "pg": "^8.13.3"
   },
   "devDependencies": {
+    "better-sqlite3": "^12.10.0",
     "concurrently": "^9.2.1",
     "esbuild": "^0.28.0",
     "jsdom": "^29.1.1",
