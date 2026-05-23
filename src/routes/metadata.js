@@ -126,14 +126,14 @@ function startPolling() {
 
 // ── route ────────────────────────────────────────────────────────────────────
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const userId = req.cookies?.uid;
   const cur    = currentTrack;
 
   let ratings = { up: 0, down: 0, userVote: null };
   if (cur.title) {
-    const counts   = getRatingCounts.get(cur.title, cur.artist);
-    const userVote = userId ? getUserVote.get(cur.title, cur.artist, userId) : null;
+    const counts   = await getRatingCounts(cur.title, cur.artist);
+    const userVote = userId ? await getUserVote(cur.title, cur.artist, userId) : null;
     ratings = { up: counts.up, down: counts.down, userVote: userVote?.rating ?? null };
   }
 

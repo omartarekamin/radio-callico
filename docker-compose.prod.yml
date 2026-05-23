@@ -1,7 +1,7 @@
-# Local production smoke-test — builds and runs the prod image locally.
+# Local production smoke-test — builds and runs the prod images locally.
 #
 # Usage:
-#   docker compose -f docker-compose.prod.yml up --build
+#   POSTGRES_PASSWORD=secret docker compose -f docker-compose.prod.yml up --build
 #
 # This mirrors the prod environment without Docker Swarm overhead.
 # Use docker-stack.yml for actual Swarm deployments.
@@ -11,14 +11,38 @@ services:
     build:
       context: .
       target: prod
-    image: radio-station:latest
-    ports:
-      - "3000:3000"
-    volumes:
-      - data:/app/data
+    image: radio-station-app:latest
     environment:
       NODE_ENV: production
       PORT: "3000"
+      DATABASE_URL: postgresql://radio:${POSTGRES_PASSWORD:-radio}@db:5432/radio
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: .
+      target: nginx-prod
+    image: radio-station-nginx:latest
+    ports:
+      - "80:80"
+    depends_on:
+      - app
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: radio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-radio}
+      POSTGRES_DB: radio
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radio"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
 volumes:
-  data:
+  pgdata:

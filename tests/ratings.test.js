@@ -4,27 +4,28 @@ const request  = require('supertest');
 const express  = require('express');
 const cookieParser = require('cookie-parser');
 
-const { createDb }     = require('../src/db');
-const { createRouter } = require('../src/routes/ratings');
+const { createAdapter, initDb } = require('../src/db');
+const { createRouter }          = require('../src/routes/ratings');
 
-function buildApp(db) {
+function buildApp(adapter) {
   const app = express();
   app.use(cookieParser());
   app.use(express.json());
-  const { router } = createRouter(db);
+  const { router } = createRouter(adapter);
   app.use('/api/ratings', router);
   return app;
 }
 
 describe('POST /api/ratings — validation', () => {
-  let db, app;
+  let adapter, app;
 
-  beforeEach(() => {
-    db  = createDb(':memory:');
-    app = buildApp(db);
+  beforeEach(async () => {
+    adapter = createAdapter(':memory:');
+    await initDb(adapter);
+    app = buildApp(adapter);
   });
 
-  afterEach(() => db.close());
+  afterEach(() => adapter.close());
 
   test('400 when uid cookie is missing', async () => {
     const res = await request(app)
@@ -62,14 +63,15 @@ describe('POST /api/ratings — validation', () => {
 });
 
 describe('POST /api/ratings — vote logic', () => {
-  let db, app;
+  let adapter, app;
 
-  beforeEach(() => {
-    db  = createDb(':memory:');
-    app = buildApp(db);
+  beforeEach(async () => {
+    adapter = createAdapter(':memory:');
+    await initDb(adapter);
+    app = buildApp(adapter);
   });
 
-  afterEach(() => db.close());
+  afterEach(() => adapter.close());
 
   test('new upvote returns up=1 down=0 userVote=1', async () => {
     const res = await request(app)
@@ -121,8 +123,8 @@ describe('POST /api/ratings — vote logic', () => {
       .send({ title: 'Song', artist: 'Artist', rating: -1 });
     const res = await request(app).post('/api/ratings').set('Cookie', 'uid=u4')
       .send({ title: 'Song', artist: 'Artist', rating: 1 });
-    assert.equal(res.body.up,   3);
-    assert.equal(res.body.down, 1);
+    assert.equal(res.body.up,       3);
+    assert.equal(res.body.down,     1);
     assert.equal(res.body.userVote, 1);
   });
 

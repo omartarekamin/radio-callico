@@ -1,13 +1,13 @@
 # Radio Callico
 
-A live radio web player with real-time track metadata, thumbs up/down ratings, and a recently-played history — built with Node.js, Express, SQLite, and TypeScript.
+A live radio web player with real-time track metadata, thumbs up/down ratings, and a recently-played history — built with Node.js, Express, and TypeScript.
 
 ## Features
 
 - Streams live HLS audio via [hls.js](https://github.com/video-dev/hls.js/)
 - Polls server-side for current track metadata every 8 seconds (ID3v2 tags extracted from `.ts` audio segments)
 - Anonymous user identity via `HttpOnly` UUID cookie (no login required)
-- Thumbs up / thumbs down ratings stored in SQLite; same button toggles the vote off
+- Thumbs up / thumbs down ratings stored in the database; same button toggles the vote off
 - Shows 5 most-recently-played tracks
 
 ## Tech stack
@@ -15,10 +15,22 @@ A live radio web player with real-time track metadata, thumbs up/down ratings, a
 | Layer | Technology |
 |-------|-----------|
 | Server | Node.js, Express 5, `node --watch` (dev) |
-| Database | SQLite via `better-sqlite3` (WAL mode) |
+| Database | **SQLite** (development) / **PostgreSQL 16** (production) |
+| Web server | nginx 1.27 (production — static files + API proxy) |
 | Client | TypeScript → esbuild → single bundle |
 | Streaming | hls.js (browser), CloudFront HLS (server) |
 | Container | Docker (multi-stage), Docker Swarm (prod) |
+
+---
+
+## Database strategy
+
+| Environment | Driver | Why |
+|-------------|--------|-----|
+| Development | `better-sqlite3` (SQLite) | Zero config — no separate process, data lives in `data/app.db` |
+| Production | `pg` (PostgreSQL) | Concurrent connections, enables multiple app replicas |
+
+The adapter is selected automatically: when `DATABASE_URL` is set the app uses PostgreSQL; otherwise it falls back to SQLite. All SQL uses ANSI-compatible syntax (`$1`/`$2` placeholders, `CAST(... AS INTEGER)`, `CURRENT_TIMESTAMP`) so the same queries run on both databases.
 
 ---
 
@@ -28,6 +40,8 @@ A live radio web player with real-time track metadata, thumbs up/down ratings, a
 
 - Node.js 20+
 - npm
+
+No database setup required — SQLite is used by default.
 
 ### Install
 
@@ -45,9 +59,10 @@ npm run dev
 
 Builds the client once, then watches both client TypeScript and server files in parallel. Server auto-restarts on changes. Open [http://localhost:3000](http://localhost:3000).
 
-### Production
+### Production (local, with PostgreSQL)
 
 ```bash
+export DATABASE_URL=postgresql://user:pass@localhost:5432/radio
 npm start
 ```
 
@@ -61,30 +76,33 @@ npm run typecheck
 
 ## Running with Docker
 
-The project ships a multi-stage `Dockerfile` with two final targets — `dev` (hot-reload) and `prod` (minimal runtime) — plus three Compose/Stack files.
+The project ships a multi-stage `Dockerfile` with three final targets:
 
-### Development (hot-reload)
+| Target | Purpose |
+|--------|---------|
+| `dev` | Hot-reload development server; SQLite, no external database |
+| `prod` | Minimal API-only Node.js runtime; reads `DATABASE_URL` for PostgreSQL |
+| `nginx-prod` | nginx image — serves `public/` and proxies `/api/*` to the app |
+
+### Development (hot-reload, SQLite)
 
 ```bash
 docker compose up --build
 ```
 
-Source files under `src/` and `public/` are bind-mounted from the host, so edits are reflected immediately without rebuilding the image:
-
-- **Server** — `node --watch` restarts on any change under `src/`
-- **Client** — esbuild `--watch` recompiles `player.ts` on every save
-
-The `node_modules` volume keeps Linux-compiled native binaries (including `better-sqlite3`) separate from the host's Windows copy.
+A single `app` service starts. SQLite data is persisted in the `data` Docker volume.
 
 Open [http://localhost:3000](http://localhost:3000).
 
 ### Local production smoke-test
 
-Build and run the slim production image locally before deploying:
+Build and run the full three-service production stack (app + nginx + PostgreSQL):
 
 ```bash
-docker compose -f docker-compose.prod.yml up --build
+POSTGRES_PASSWORD=secret docker compose -f docker-compose.prod.yml up --build
 ```
+
+Open [http://localhost:80](http://localhost:80). nginx serves static files directly and proxies `/api/*` to the Node.js app.
 
 ### Production — Docker Swarm
 
@@ -92,8 +110,12 @@ docker compose -f docker-compose.prod.yml up --build
 # One-time swarm initialisation (skip if already a swarm manager)
 docker swarm init
 
-# Build the production image
-docker build --target prod -t radio-station:latest .
+# Set a strong database password
+export POSTGRES_PASSWORD=<strong-password>
+
+# Build both production images
+docker build --target prod       -t radio-station-app:latest   .
+docker build --target nginx-prod -t radio-station-nginx:latest .
 
 # Deploy (or re-deploy after a rebuild)
 docker stack deploy -c docker-stack.yml radio-station
@@ -102,43 +124,47 @@ docker stack deploy -c docker-stack.yml radio-station
 Useful Swarm commands:
 
 ```bash
-docker stack ps   radio-station        # task status
-docker service logs radio-station_app  # live logs
-docker stack rm   radio-station        # tear down (data volume is preserved)
+docker stack ps    radio-station            # task status
+docker service logs radio-station_app       # live app logs
+docker service logs radio-station_nginx     # live nginx logs
+docker stack rm    radio-station            # tear down (data volume preserved)
 ```
 
-To use a private registry, set `REGISTRY` and `TAG` before deploying:
+To use a private registry, set `REGISTRY` and `TAG` before building and deploying:
 
 ```bash
 export REGISTRY=registry.example.com/
 export TAG=1.2.3
-docker build --target prod -t ${REGISTRY}radio-station:${TAG} .
-docker push ${REGISTRY}radio-station:${TAG}
+docker build --target prod       -t ${REGISTRY}radio-station-app:${TAG}   .
+docker build --target nginx-prod -t ${REGISTRY}radio-station-nginx:${TAG} .
+docker push ${REGISTRY}radio-station-app:${TAG}
+docker push ${REGISTRY}radio-station-nginx:${TAG}
 docker stack deploy -c docker-stack.yml radio-station
 ```
 
 ### Docker design notes
 
-- **Single replica** — SQLite does not support concurrent writers; enforced via `replicas: 1` in the stack file.
-- **`stop-first` update order** — ensures the running container releases the SQLite file lock before the new one starts.
-- **Persistent `data` volume** — the database survives container restarts and image updates. `docker stack rm` does _not_ delete the volume.
-- **Health check** — the production image polls `GET /api/health` every 30 s; Swarm will restart the task if it fails three times.
+- **SQLite in dev** — no postgres service in `docker-compose.yml`; the SQLite file is stored in the `data` named volume.
+- **PostgreSQL in prod** — the `db` service is pinned to the Swarm manager node to ensure it always mounts the same `pgdata` volume.
+- **nginx frontend** — serves pre-built static assets from its own image; proxies `/api/*` to the Node.js app over the internal Docker network.
+- **Multi-replica app** — PostgreSQL supports concurrent connections, so the app service runs 2 replicas with rolling-update deploys (zero downtime).
+- **Lean prod image** — `better-sqlite3` is a `devDependency` and is never installed in the production image; `npm ci --omit=dev` brings in only `pg` and the Express stack.
+- **Health check** — the app image polls `GET /api/health` every 30 s (includes a live DB probe); Swarm restarts the task if it fails three times.
+- **Persistent volumes** — both the SQLite `data` volume (dev) and the PostgreSQL `pgdata` volume (prod) survive `docker compose down` / `docker stack rm`.
 
 ---
 
 ## Tests
 
-The project has two test suites that can be run together or individually.
-
-### Run all tests
-
 ```bash
-npm test
+npm test          # server tests + client tests
+npm run test:server
+npm run test:client
 ```
 
 ### Server tests (Node built-in test runner)
 
-Integration tests for the ratings API using an in-memory SQLite database and `supertest`. No external dependencies need to be running.
+Integration tests for the ratings API using an **in-memory SQLite database** and `supertest`. No external services required — each test gets a fresh isolated database.
 
 ```bash
 npm run test:server
@@ -163,7 +189,10 @@ Covers: `escapeHtml` XSS sanitisation, `RadioPlayer` UI state transitions (now-p
 ```
 src/
   server.js            # Express app, cookie middleware, static files
-  db.js                # SQLite setup (opens data/app.db, creates tables)
+  db.js                # Adapter selector: SQLite (dev) or PostgreSQL (prod)
+  db/
+    sqlite.js          # SQLite adapter — wraps better-sqlite3 in async interface
+    pg.js              # PostgreSQL adapter — thin wrapper over pg.Pool
   routes/
     metadata.js        # Server-side HLS polling loop + ID3 extraction
     ratings.js         # POST /api/ratings — vote insert/update/delete
@@ -174,8 +203,8 @@ public/
   index.html
   css/style.css
   js/player.js         # Compiled output (do not edit directly)
-data/
-  app.db               # SQLite database (created at runtime)
+nginx/
+  nginx.conf           # nginx config: static files + /api/ proxy
 tests/
   ratings.test.js      # Server integration tests (node:test + supertest)
   client/
@@ -188,10 +217,11 @@ tests/
 |--------|------|-------------|
 | `GET` | `/api/metadata` | Current track, ratings, 5 recent tracks, and the caller's vote |
 | `POST` | `/api/ratings` | Body: `{ title, artist, rating: 1\|-1 }`. Idempotent toggle. |
-| `GET` | `/api/health` | Liveness check |
+| `GET` | `/api/health` | Liveness check (includes a DB connectivity probe) |
 
 ## Notes
 
-- The database file (`data/app.db`) is created automatically on first run — no migrations needed.
+- Tables are created automatically on first server startup via `initDb()` — no migration runner needed.
 - In-memory state (current track, recent tracks) resets on server restart.
 - After editing any file under `src/client/`, run `npm run build:client` (or keep `npm run dev` running) — the browser loads the compiled `public/js/player.js`.
+- Set `POSTGRES_PASSWORD` before deploying to Swarm; the default (`changeme`) is not suitable for production.
