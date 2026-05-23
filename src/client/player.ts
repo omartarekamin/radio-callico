@@ -19,11 +19,11 @@ const STATUS_LABELS: Record<Status, string> = {
   error:     'Stream unavailable',
 };
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-class RadioPlayer {
+export class RadioPlayer {
   // ── player controls ─────────────────────────────────────────────────────────
   private readonly audio      = document.getElementById('audio')        as HTMLAudioElement;
   private readonly playBtn    = document.getElementById('play-btn')     as HTMLButtonElement;
