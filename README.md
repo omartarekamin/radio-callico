@@ -1,5 +1,7 @@
 # Radio Callico
 
+**Generated entirely by [Claude Code](https://claude.ai/code)**
+
 A production-grade live radio web player that streams HLS audio, displays real-time track metadata, and lets anonymous users rate tracks — all without requiring a login. Built end-to-end from binary stream parsing to Docker Swarm orchestration.
 
 > **What makes this interesting:** The HLS stream carries no track info in its playlist tags. Metadata lives as raw ID3v2 frames inside `.ts` audio segments. This app reverse-engineers those binary frames server-side in real time — something hls.js can't do for this stream configuration.
@@ -29,16 +31,16 @@ The server runs a background loop every 8 seconds: it fetches the AAC child play
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Server | Node.js 22, Express 5, `node --watch` |
-| Database | **SQLite** (dev) / **PostgreSQL 16** (prod) — auto-selected by `DATABASE_URL` |
-| Web server | nginx 1.27 — static files + `/api/*` reverse proxy |
-| Client | TypeScript → esbuild → single browser bundle |
-| Streaming | hls.js (browser-side HLS) + CloudFront CDN |
-| Containers | Docker multi-stage build, Docker Swarm (prod) |
-| CI | GitHub Actions — parallel test + security scan jobs |
-| Code review | Claude Code AI review on every PR |
+| Layer       | Technology                                                                    |
+| ----------- | ----------------------------------------------------------------------------- |
+| Server      | Node.js 22, Express 5, `node --watch`                                         |
+| Database    | **SQLite** (dev) / **PostgreSQL 16** (prod) — auto-selected by `DATABASE_URL` |
+| Web server  | nginx 1.27 — static files + `/api/*` reverse proxy                            |
+| Client      | TypeScript → esbuild → single browser bundle                                  |
+| Streaming   | hls.js (browser-side HLS) + CloudFront CDN                                    |
+| Containers  | Docker multi-stage build, Docker Swarm (prod)                                 |
+| CI          | GitHub Actions — parallel test + security scan jobs                           |
+| Code review | Claude Code AI review on every PR                                             |
 
 ---
 
@@ -139,11 +141,11 @@ Exits non-zero on any moderate-or-higher vulnerability. Runs automatically in CI
 
 ## CI / GitHub Actions
 
-| Workflow | Trigger | What it does |
-|----------|---------|--------------|
-| `ci.yml` | Push / PR to `main` | Type-check, unit tests, and security scan — parallel jobs |
-| `claude-code-review.yml` | PR opened / updated | AI code review via Claude |
-| `claude.yml` | `@claude` mention in issue or PR | On-demand Claude Code tasks |
+| Workflow                 | Trigger                          | What it does                                              |
+| ------------------------ | -------------------------------- | --------------------------------------------------------- |
+| `ci.yml`                 | Push / PR to `main`              | Type-check, unit tests, and security scan — parallel jobs |
+| `claude-code-review.yml` | PR opened / updated              | AI code review via Claude                                 |
+| `claude.yml`             | `@claude` mention in issue or PR | On-demand Claude Code tasks                               |
 
 The test and security jobs share no state and run in parallel on `ubuntu-latest` with Node.js 22.
 
@@ -151,11 +153,11 @@ The test and security jobs share no state and run in parallel on `ubuntu-latest`
 
 ## API
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/metadata` | Current track, ratings, 5 recent tracks, and the caller's vote (from `uid` cookie) |
-| `POST` | `/api/ratings` | `{ title, artist, rating: 1\|-1 }` — idempotent toggle |
-| `GET` | `/api/health` | Liveness check with live DB connectivity probe |
+| Method | Path            | Description                                                                        |
+| ------ | --------------- | ---------------------------------------------------------------------------------- |
+| `GET`  | `/api/metadata` | Current track, ratings, 5 recent tracks, and the caller's vote (from `uid` cookie) |
+| `POST` | `/api/ratings`  | `{ title, artist, rating: 1\|-1 }` — idempotent toggle                             |
+| `GET`  | `/api/health`   | Liveness check with live DB connectivity probe                                     |
 
 ---
 
@@ -198,12 +200,12 @@ Makefile
 
 ## Makefile
 
-| Target | Equivalent |
-|--------|------------|
-| `make test` | `npm test` |
-| `make security` | `npm run security` |
-| `make build` | `npm run build:client` |
-| `make dev` | `npm run dev` |
+| Target          | Equivalent             |
+| --------------- | ---------------------- |
+| `make test`     | `npm test`             |
+| `make security` | `npm run security`     |
+| `make build`    | `npm run build:client` |
+| `make dev`      | `npm run dev`          |
 
 ---
 

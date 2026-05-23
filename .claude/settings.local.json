@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(git fetch *)",
+      "Bash(git checkout *)",
+      "Bash(node --test tests/ratings.test.js)",
+      "Bash(npx vitest *)",
+      "Bash(POSTGRES_PASSWORD=secret docker compose -f docker-compose.prod.yml up)"
+    ]
+  }
+}

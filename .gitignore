@@ -25,6 +25,3 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
-
-# Claude Code local config
-.claude/
