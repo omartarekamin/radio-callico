@@ -1,0 +1,24 @@
+# Local production smoke-test — builds and runs the prod image locally.
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml up --build
+#
+# This mirrors the prod environment without Docker Swarm overhead.
+# Use docker-stack.yml for actual Swarm deployments.
+
+services:
+  app:
+    build:
+      context: .
+      target: prod
+    image: radio-station:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - data:/app/data
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+
+volumes:
+  data:

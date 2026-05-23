@@ -1,0 +1,57 @@
+# Docker Swarm production stack.
+#
+# Prerequisites — run once on the swarm manager:
+#   docker swarm init
+#
+# Build and tag the production image, then deploy:
+#   docker build --target prod -t radio-station:latest .
+#   docker stack deploy -c docker-stack.yml radio-station
+#
+# To ship to a registry (optional):
+#   export REGISTRY=registry.example.com/
+#   export TAG=1.2.3
+#   docker build --target prod -t ${REGISTRY}radio-station:${TAG} .
+#   docker push ${REGISTRY}radio-station:${TAG}
+#   docker stack deploy -c docker-stack.yml radio-station
+#
+# Useful commands:
+#   docker stack ps   radio-station        # task state
+#   docker stack rm   radio-station        # tear down (data volume is preserved)
+#   docker service logs radio-station_app  # live logs
+
+services:
+  app:
+    image: ${REGISTRY:-}radio-station:${TAG:-latest}
+    ports:
+      - target: 3000
+        published: 3000
+        protocol: tcp
+        mode: host          # bypass routing mesh; bind directly to the host port
+    volumes:
+      - data:/app/data
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    deploy:
+      replicas: 1           # SQLite does not support concurrent writers
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        order: stop-first   # stop old task before starting new one (SQLite lock)
+        failure_action: rollback
+        delay: 5s
+      rollback_config:
+        order: stop-first
+        failure_action: pause
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+
+volumes:
+  data:
+    driver: local
