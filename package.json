@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test:server": "node --test tests/ratings.test.js",
     "test:client": "vitest run",
-    "test": "npm run test:server && npm run test:client"
+    "test": "npm run test:server && npm run test:client",
+    "security": "npm audit --audit-level=moderate"
   },
   "keywords": [],
   "author": "",
