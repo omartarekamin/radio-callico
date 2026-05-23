@@ -9,11 +9,15 @@ npm run dev          # build client once, then watch both client TS and server i
 npm run build:client # compile src/client/player.ts → public/js/player.js (esbuild, bundled)
 npm run typecheck    # tsc --noEmit (type-check only, esbuild does not type-check)
 npm start            # production: build client then start server
+npm test             # run server + client tests
+npm run test:server  # integration tests (Node built-in test runner + supertest, in-memory SQLite)
+npm run test:client  # unit tests (Vitest + jsdom)
+npm run security     # npm audit --audit-level=moderate
 ```
 
 **Always run `npm run build:client` (or keep `npm run dev` running) after editing any file under `src/client/`. The compiled `public/js/player.js` is what the browser loads — editing the TypeScript source has no effect until it is compiled.**
 
-The server auto-restarts on changes to server-side files via `node --watch`. There is no test suite yet.
+The server auto-restarts on changes to server-side files via `node --watch`.
 
 ## Architecture
 
@@ -47,13 +51,15 @@ State (`currentTrack`, `recentTracks`, `lastSegment`) is **in-memory only** — 
 
 Anonymous users are identified by a `uid` cookie (UUID, `HttpOnly`, `SameSite=strict`, 1-year TTL) minted in `src/server.js` middleware on first request. The cookie is invisible to client JS; the user's vote is returned in API responses instead.
 
-Ratings are stored in SQLite (`data/app.db`). The `UNIQUE (track_title, track_artist, user_id)` constraint is the authoritative deduplication — the application layer then handles insert/update/delete semantics (same button = remove vote, opposite button = switch vote).
+Ratings are stored in the database. The `UNIQUE (track_title, track_artist, user_id)` constraint is the authoritative deduplication — the application layer then handles insert/update/delete semantics (same button = remove vote, opposite button = switch vote).
 
 ### Database
 
-`src/db.js` opens `data/app.db`, sets WAL mode and foreign keys, and runs `CREATE TABLE IF NOT EXISTS` for all tables at startup — there is no migration runner. Add new tables directly to the `db.exec(...)` block in `db.js`.
+`src/db.js` selects the adapter at startup: when `DATABASE_URL` is set it uses `pg` (PostgreSQL); otherwise it uses `better-sqlite3` (SQLite, dev only). All SQL uses ANSI-compatible syntax (`$1`/`$2` placeholders, `CAST(... AS INTEGER)`, `CURRENT_TIMESTAMP`) so queries run unchanged on both backends.
 
-Tables: `migrations` (unused placeholder), `ratings`.
+Each adapter exposes `initDb()`, which creates all tables via `CREATE TABLE IF NOT EXISTS` — there is no migration runner. Add new tables to the `initDb()` call in the relevant adapter file (`src/db/sqlite.js` or `src/db/pg.js`).
+
+Tables: `ratings`. (`migrations` table is an unused placeholder.)
 
 ### Client TypeScript
 
