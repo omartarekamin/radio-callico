@@ -157,9 +157,10 @@ docker stack deploy -c docker-stack.yml radio-station
 ## Tests
 
 ```bash
-npm test          # server tests + client tests
+npm test                # server tests + client tests
 npm run test:server
 npm run test:client
+make test               # same via Makefile
 ```
 
 ### Server tests (Node built-in test runner)
@@ -181,6 +182,52 @@ npm run test:client
 ```
 
 Covers: `escapeHtml` XSS sanitisation, `RadioPlayer` UI state transitions (now-playing card, rating buttons, recent-track list rendering).
+
+---
+
+## Security scanning
+
+Dependency vulnerabilities are checked with `npm audit` at the **moderate** severity threshold — the command exits non-zero if any moderate-or-higher vulnerability is found.
+
+```bash
+npm run security    # npm audit --audit-level=moderate
+make security       # same via Makefile
+```
+
+Run this before every release, or rely on the CI job (see below) to catch regressions automatically.
+
+---
+
+## CI / GitHub Actions
+
+Three workflows run in `.github/workflows/`:
+
+| Workflow | Trigger | What it does |
+|----------|---------|--------------|
+| `ci.yml` | Push / PR to `main` | Runs type-check, unit tests, and security scan (two parallel jobs) |
+| `claude-code-review.yml` | PR opened / updated | AI-assisted code review via Claude |
+| `claude.yml` | `@claude` mention in issue or PR | On-demand Claude Code tasks |
+
+### CI jobs (`ci.yml`)
+
+**Unit Tests job** — installs deps, runs `npm run typecheck`, then `npm test` (server + client).
+
+**Security Scan job** — installs deps, runs `npm run security`. The job fails and blocks merge if any moderate+ vulnerability is found in the dependency tree.
+
+Both jobs run on `ubuntu-latest` with Node.js 22 and share no state, so they execute in parallel.
+
+---
+
+## Makefile
+
+Convenience targets that wrap the npm scripts (requires `make`):
+
+| Target | Equivalent |
+|--------|-----------|
+| `make test` | `npm test` |
+| `make security` | `npm run security` |
+| `make build` | `npm run build:client` |
+| `make dev` | `npm run dev` |
 
 ---
 
